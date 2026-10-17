@@ -12,8 +12,8 @@ class Convolution:
         algebraic_rank = np.linalg.matrix_rank(self.kernel)
         return algebraic_rank == 1
 
-    def pad_matrix(self, inputMatrix , padding):
-        outputMatrix = np.pad(inputMatrix, ((padding, padding), (padding, padding)), mode='constant', constant_values=0)
+    def pad_matrix(self, inputMatrix , padding_X=0, padding_Y=0):
+        outputMatrix = np.pad(inputMatrix, ((padding_Y, padding_Y), (padding_X, padding_X)), mode='constant', constant_values=0)
         return outputMatrix
 
     def loop_convolve(self, inputMatrix):
@@ -57,8 +57,9 @@ class Convolution:
             return self.vectorized_convolve(inputMatrix)
         
     def convolve(self, inputMatrix , type='vectorized'):
-        padding = self.kernel.shape[0] // 2
-        inputMatrix = self.pad_matrix(inputMatrix, padding)
+        padding_x = self.kernel.shape[1] // 2
+        padding_y = self.kernel.shape[0] // 2
+        inputMatrix = self.pad_matrix(inputMatrix, padding_X=padding_x, padding_Y=padding_y)
 
         if type == 'loop':
             return self.loop_convolve(inputMatrix)
@@ -68,3 +69,4 @@ class Convolution:
             return self.SVD_convolve(inputMatrix)
         else:
             raise ValueError("Type must be 'loop', 'vectorized', or 'SVD'.")
+
