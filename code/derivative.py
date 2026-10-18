@@ -76,9 +76,9 @@ def im_show_dog(diff):
     show(kx_display, ky_display, mag_normalized, edgeImage,
             titles=["DoG in x", "DoG in y", "Gradient magnitude", "Edges"], size=4)
 
-im = load_image("images/part1_filters/facade.png", gray=True)
-diff = finiteDifferenceOperator(im)
-diff2 = DoG(im, 2.0)
-im_show(diff)
-im_show_dog(diff2)
+#im = load_image("images/part1_filters/facade.png", gray=True)
+#diff = finiteDifferenceOperator(im)
+#diff2 = DoG(im, 2.0)
+#im_show(diff)
+#im_show_dog(diff2)
 

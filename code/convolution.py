@@ -5,6 +5,7 @@ class Convolution:
     def __init__(self, kernel):
         self.kernel = kernel
         self.kernalRankIS1 = self.KernelRankCheck()
+        self.padMode = 'constant'
 
     def KernelRankCheck(self):
         if len(self.kernel.shape) != 2:
@@ -12,8 +13,11 @@ class Convolution:
         algebraic_rank = np.linalg.matrix_rank(self.kernel)
         return algebraic_rank == 1
 
-    def pad_matrix(self, inputMatrix , padding_X=0, padding_Y=0):
-        outputMatrix = np.pad(inputMatrix, ((padding_Y, padding_Y), (padding_X, padding_X)), mode='constant', constant_values=0)
+    def pad_matrix(self, inputMatrix , padding_X=0, padding_Y=0, mode='constant'):
+        if mode == 'constant':
+            outputMatrix = np.pad(inputMatrix, ((padding_Y, padding_Y), (padding_X, padding_X)), mode='constant', constant_values=0)
+        elif mode == 'reflect':
+            outputMatrix = np.pad(inputMatrix, ((padding_Y, padding_Y), (padding_X, padding_X)), mode='reflect')
         return outputMatrix
 
     def loop_convolve(self, inputMatrix):
