@@ -29,19 +29,4 @@ def hybrid_image(image1, image2, sigma1, sigma2, pts1, pts2):
     
     return image1, aligned_im2, low_frequencies, high_frequencies, hybrid
 
-#im1 = load_image("images/part2_frequencies/hybrid_cat.jpg", gray=True)
-#plt.imshow(im1, cmap='gray')
-#plt.title("Hover over the eyes to find X, Y coordinates")
-#plt.show()
 
-# Define your points (replace with the actual coordinates you find)
-pts1 = [(297, 344), (443, 329)]
-pts2 = [(610,291), (752,364)]
-
-# Load images
-im1 = load_image("images/part2_frequencies/hybrid_man.jpg", gray=True)
-im2 = load_image("images/part2_frequencies/hybrid_cat.jpg", gray=True)
-# Generate the hybrid (passing the points in)
-im1, aligned_2, low_pass, high_pass, final_hybrid = hybrid_image(im1, im2, 5.0, 5.0, pts1, pts2)
-
-show(im1, aligned_2, low_pass, high_pass + 0.5, final_hybrid)

@@ -5,7 +5,7 @@ from utils import load_image, save_image, show
 
 class alias:
     def __init__(self):
-        kernel_x = np.array([1, 4, 6, 4, 1]) / 16.0
+        kernel_x = np.array([[1, 4, 6, 4, 1]]) / 16.0
         kernel_y = np.array([[1], [4], [6], [4], [1]]) / 16.0
         self.conv_x = Convolution(kernel_x)
         self.conv_x.padMode = 'reflect'
@@ -70,8 +70,3 @@ class alias:
 
         return current_image
 
-im = load_image("images/part2_frequencies/rings.png", gray=True)
-aliasing = alias()
-downsampled_image = aliasing.downsample(im, 4)
-gaussian_downsampled_image = aliasing.gausianDownsample(im, 4, 2.0)
-show(im, downsampled_image, gaussian_downsampled_image)
