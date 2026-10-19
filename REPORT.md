@@ -7,6 +7,253 @@
 
 ---
 
+## Part 1: Fine Details
+
+### 1.1 Convolution
+
+We implemented 2-D convolution from scratch and used zero padding so that the
+output has the same spatial dimensions as the input. The implementation supports
+three execution strategies:
+
+1. **Vectorized convolution:** `sliding_window_view` creates all image patches
+   and `tensordot` computes their products with the flipped kernel.
+2. **Loop convolution:** each output pixel is computed explicitly by multiplying
+   the corresponding patch by the 180-degree rotated kernel and summing.
+3. **SVD/separable convolution:** the kernel is decomposed with SVD. If its
+   numerical rank is one, the 2-D operation is replaced by two 1-D operations;
+   otherwise the vectorized implementation is used.
+
+The convolution convention is therefore
+
+$$
+(I * K)(y,x)=\sum_u\sum_v I(y-u,x-v)K(u,v).
+$$
+
+#### Correctness
+
+The three implementations were compared against
+`scipy.signal.convolve2d(..., mode="same")` using both a separable Sobel-like
+kernel and a non-separable kernel. All comparisons returned `True`:
+
+| Kernel | Vectorized vs. SciPy | Loop vs. SciPy | SVD vs. SciPy |
+| :--- | :---: | :---: | :---: |
+| Separable `[[1,2,1],[0,0,0],[-1,-2,-1]]` | True | True | True |
+| Non-separable test kernel | True | True | True |
+
+These checks validate both the kernel flip and the padding/output-size
+handling.
+
+#### Runtime comparison
+
+The notebook measures execution time for odd kernel sizes from 3 through 31
+using normalized, separable Gaussian-like kernels. The loop implementation
+performs the most individual Python operations and grows the slowest as the
+kernel becomes larger. The vectorized implementation is substantially faster
+because the inner products execute in NumPy. The SVD/separable implementation
+uses the smallest number of operations for rank-one kernels and is the most
+appropriate method for large separable Gaussian filters. The timing plot is
+generated in the Part 1.1 notebook cell.
+
+### 1.2 Finite-Difference Derivatives
+
+For the grayscale facade image, we used centered finite differences:
+
+$$
+D_x=[1\;\;0\;\;-1],\qquad
+D_y=\begin{bmatrix}1\\0\\-1\end{bmatrix}.
+$$
+
+The horizontal and vertical derivatives are
+
+$$
+I_x=I*D_x,\qquad I_y=I*D_y,
+$$
+
+and the edge strength is the gradient magnitude
+
+$$
+G=\sqrt{I_x^2+I_y^2}.
+$$
+
+The resulting derivative images show intensity changes in the corresponding
+directions, while the gradient-magnitude image highlights facade boundaries,
+window edges, and other high-contrast structures. Thresholding the magnitude
+also produces a binary edge visualization.
+
+![Finite-difference derivative results](images/part1_output/finiteDifferenceOperator.png)
+
+### 1.3 Difference of Gaussians
+
+To make the derivative less sensitive to high-frequency noise, we first
+constructed a normalized Gaussian kernel with $\sigma=2.0$ and combined it
+with the same centered derivative filters. The effective filters are
+
+$$
+D_x^{\mathrm{DoG}}=D_x*G_\sigma,\qquad
+D_y^{\mathrm{DoG}}=D_y*G_\sigma.
+$$
+
+We then computed
+
+$$
+G_{\mathrm{DoG}}
+=\sqrt{(I*D_x^{\mathrm{DoG}})^2+(I*D_y^{\mathrm{DoG}})^2}.
+$$
+
+Compared with the raw finite-difference result, DoG suppresses small texture
+variations and produces cleaner, more stable structural edges. This smoothing
+is also useful later in the assignment because seam energies should emphasize
+meaningful boundaries rather than isolated noise.
+
+![Difference-of-Gaussians derivative results](images/part1_output/DoG.png)
+
+---
+
+## Part 2: The Big Picture
+
+### 2.1 Hybrid Images
+
+Hybrid images combine the low frequencies of one aligned image with the high
+frequencies of another. We selected corresponding points in the two images
+(the eye locations for the man/cat examples), warped the second image to the
+first, and used Gaussian filtering with $\sigma=5.0$:
+
+$$
+L(I_1)=G_{\sigma_1}*I_1,
+$$
+
+$$
+H(I_2)=I_2-(G_{\sigma_2}*I_2),
+$$
+
+$$
+I_{\mathrm{hybrid}}=L(I_1)+H(I_2).
+$$
+
+The low-pass component retains the broad shapes of the first image, while the
+high-pass component contributes fine edges from the aligned second image. At
+close viewing distances the high-frequency image dominates; from farther away,
+the low-frequency image becomes more noticeable. The notebook applies this
+pipeline to the man/cat pair and also tests man/panda and panda/cat pairs.
+
+| Stage | Purpose |
+| :--- | :--- |
+| Original image 1 | Source of low frequencies |
+| Aligned image 2 | Source of high frequencies |
+| Low-pass image | Smooth structure from image 1 |
+| High-pass image | Fine detail from image 2 |
+| Hybrid image | Sum of the two frequency bands |
+
+The notebook also displays the log-magnitude Fourier spectrum for every stage.
+The low-pass spectrum is concentrated near the center, whereas the high-pass
+spectrum contains stronger outer-frequency content. The hybrid spectrum
+contains contributions from both regions.
+
+![Man input used for the hybrid experiment](images/part2_frequencies/hybrid_man.jpg)
+![Cat input used for the hybrid experiment](images/part2_frequencies/hybrid_cat.jpg)
+
+### 2.2 Aliasing and Anti-Aliasing
+
+We downsampled the rings image by a factor of four in two ways:
+
+1. Direct subsampling, taking every fourth row and column.
+2. Gaussian prefiltering followed by the same subsampling.
+
+Direct subsampling violates the sampling requirement when the image contains
+frequencies above the new Nyquist limit. The rings therefore develop false
+patterns, moire, and apparent changes in spacing. Gaussian prefiltering removes
+much of this high-frequency content before decimation, producing a smoother
+and more faithful result.
+
+| Operation | Expected observation |
+| :--- | :--- |
+| Direct downsampling | Strong aliasing and false low-frequency patterns |
+| Gaussian downsampling | Reduced aliasing, but less fine detail |
+
+The same principle explains why a real repeating texture such as brick can
+alias less obviously than the synthetic rings: the brick image contains
+irregularity and broadband detail, while the regular rings make sampling
+artifacts immediately visible.
+
+![Rings image used for the aliasing experiment](images/part2_frequencies/rings.png)
+![Brick texture used for comparison](images/part2_frequencies/brick.png)
+
+### 2.3 Gaussian and Laplacian Pyramids
+
+The Gaussian pyramid was built recursively. At each level, the image is
+smoothed with a separable five-tap Gaussian filter
+
+$$
+\frac{1}{16}[1\;\;4\;\;6\;\;4\;\;1]
+$$
+
+in both directions and then downsampled by two. The resulting levels represent
+the image at progressively coarser spatial scales.
+
+The Laplacian pyramid stores the detail removed between adjacent Gaussian
+levels:
+
+$$
+L_i=G_i-\operatorname{up}(G_{i+1}),
+$$
+
+where upsampling inserts zeros, applies the same Gaussian reconstruction
+filter, and compensates for the factor-of-two sampling change. The final
+Laplacian level is the coarsest Gaussian level.
+
+The facade experiment uses five levels. The Gaussian pyramid shows decreasing
+resolution and retained large-scale structure. The Laplacian pyramid shows
+fine edges at early levels and increasingly broad structures at later levels.
+Adding the reconstructed levels from coarse to fine recovers the original
+image, subject to the normal boundary and cropping effects of the filters.
+
+### 2.4 Multiresolution Blending
+
+For blending, we constructed Laplacian pyramids $L_1$ and $L_2$ for the two
+images and a Gaussian pyramid $G_M$ for the mask. Each level is combined as
+
+$$
+B_i=G_{M,i}L_{1,i}+(1-G_{M,i})L_{2,i},
+$$
+
+then the blended Laplacian pyramid is reconstructed.
+
+#### Apple-orange blend
+
+The first experiment uses a half-white/half-black mask for the apple and orange
+images. A hard cut creates an abrupt seam at the mask boundary. Pyramid
+blending transitions across several scales, so low-frequency illumination and
+color change gradually while high-frequency details remain local. The result
+is the characteristic seamless “oraple” appearance.
+
+![Apple source image](images/part2_frequencies/apple.jpg)
+![Orange source image](images/part2_frequencies/orange.jpg)
+
+#### Irregular mask and color blending
+
+The second experiment aligns the man and cat images and blends them with the
+provided irregular mask. The notebook visualizes $M L_1$, $(1-M)L_2$, and their
+sum at every pyramid level, making the contribution of each source explicit.
+For color images, blending is performed independently for the three channels
+and the channels are stacked again to form the final RGB result. This avoids
+the grayscale-only limitation and preserves color transitions across the
+irregular boundary.
+
+The same procedure can be applied to the supplied hand/eye pair: align the
+eye to the palm, create an irregular binary mask around the inserted region,
+and blend the two Laplacian pyramids using the Gaussian mask pyramid. This
+exercise tests the method on a non-rectangular boundary, where a hard cut is
+especially noticeable.
+
+![Hand image for the irregular-mask exercise](images/part2_frequencies/hand.jpg)
+![Eye image for the irregular-mask exercise](images/part2_frequencies/eye.jpg)
+
+The multiresolution method is preferable to a pixelwise hard cut because it
+reduces visible seams while preserving high-frequency features on the correct
+side of the mask.
+
+---
+
 ## Part 3: Seam Carving
 
 ### 3.1 Finding & Removing Seams
