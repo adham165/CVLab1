@@ -3,7 +3,6 @@
 **Team Members:**
 - Badr Elsayed
 - Adham Anas
-- [Third Member Name] — [ID]
 
 ---
 
@@ -338,15 +337,6 @@ We narrow images by 30% width and compare Seam Carving with **Standard Resizing*
 | Original | Resized (Scaling) | Cropped (Center) | Seam Carved (Failed) |
 | :---: | :---: | :---: | :---: |
 | ![Original](images/part3_seams/extra/4.jpg) | ![Resized](output/part3/4_resized.png) | ![Cropped](output/part3/4_cropped.png) | ![Carved](output/part3/4_carved.png) |
-
----
-
-#### 3. Analysis: Where Seam Carving Succeeds vs. Fails
-
-- **Where it succeeds (e.g. `1.jpg` lake landscape):** Images with expansive, low-energy backgrounds (skies, water, smooth gradients). Seams safely pass through the uniform water and sky, preserving the aspect ratio of the mountains and shoreline without squashing them (unlike resizing) or losing perimeter content (unlike cropping).
-- **Why it fails on the failure cases (`3.jpg` and `4.jpg` face portraits):**
-  - **Human facial anatomy & symmetry:** Faces have smooth, low-gradient skin areas (cheeks, forehead, chin) surrounded by high-contrast features (eyes, eyebrows, nose bridge, lips). Seams gravitate heavily toward the flat skin regions while dodging the eyes and nose.
-  - In `4.jpg`, removing vertical seams through the cheeks narrows the face unnaturally while leaving the outer ear edges and cheekbones bulging, completely warping skull proportions and destroying natural bilateral symmetry. Once background pixels are exhausted, seam carving cannot preserve human anatomical structure.
 
 ---
 
